@@ -15,7 +15,6 @@ import android.location.LocationManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
-import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -58,6 +57,7 @@ class HatailTraccarService :
     @Inject internal lateinit var repository: TraccarRepository
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
+    private var adaptive: HatailAdaptiveLocation? = null
     private val locations get() = getSystemService(LocationManager::class.java)
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -77,7 +77,9 @@ class HatailTraccarService :
             }
             return START_NOT_STICKY
         }
-        if (job?.isActive == true) return START_STICKY
+        if (job?.isActive == true) {
+            return START_STICKY
+        }
         if (!traccarPermissionsGranted(this)) {
             repository.issue(TraccarIssue.PERMISSION)
             stopSelf()
@@ -130,22 +132,11 @@ class HatailTraccarService :
                     stopSelf()
                     return@launch
                 }
-                var providers = 0
-                for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
-                    if (provider in locations.allProviders) {
-                        locations.requestLocationUpdates(
-                            provider,
-                            config.intervalSeconds * 1000,
-                            config.distanceMeters,
-                            this@HatailTraccarService,
-                            Looper.getMainLooper(),
-                        )
-                        if (locations.isProviderEnabled(provider)) providers++
-                    }
-                }
+                adaptive = HatailAdaptiveLocation(this@HatailTraccarService, config, this@HatailTraccarService)
+                adaptive?.start()
                 repository.running(true)
-                if (providers == 0) repository.issue(TraccarIssue.GPS)
                 while (isActive) {
+                    adaptive?.refresh()
                     repository.flush()
                     delay(30_000)
                 }
@@ -164,6 +155,7 @@ class HatailTraccarService :
 
     override fun onLocationChanged(location: Location) {
         if (!location.hasAccuracy() || (Build.VERSION.SDK_INT >= 31 && location.isMock)) return
+        if (adaptive?.accept(location) != true) return
         val point = TraccarPosition(
             time = location.time,
             latitude = location.latitude,
@@ -199,6 +191,7 @@ class HatailTraccarService :
     override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
 
     override fun onDestroy() {
+        runCatching { adaptive?.stop() }
         runCatching { locations.removeUpdates(this) }
         scope.cancel()
         repository.running(false)

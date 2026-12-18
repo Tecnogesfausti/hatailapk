@@ -1,0 +1,83 @@
+HATailAPK — Asistente de IA para Casa y Sol
+Propuesta para retomar el desarrollo en ~/hapk
+
+Objetivo
+
+Integrar un chat en español en la APK existente para consultar y controlar
+los dos Home Assistant desde el móvil, sin depender del PC ni de RunPod.
+Este documento describe una ampliación pendiente de implementar.
+
+Punto de partida
+
+Leer AGENTS.md, README.md y docs/. Revisar integration/companion, en especial
+HatailHomeAssistantRepository.kt y el selector de vivienda. Hay diferencias
+entre AGENTS.md y README.md sobre Sol, el botón Atrás y la VPN compartida.
+Confirmar el comportamiento actual en el código y conservarlo. Mantener
+las notificaciones y el historial existentes. No editar upstream/.
+
+Interfaz
+
+Añadir Asistente IA a la cabecera. Mostrar siempre la vivienda de destino.
+Por defecto usar la seleccionada. Permitir elegir Casa, Sol o Ambas para
+consultas. Mostrar los resultados por vivienda con la hora de lectura.
+Si una no responde, identificarla y mostrar los datos disponibles de la otra.
+Al volver al panel, conservar la conversación y la selección anterior.
+
+Ejemplos de uso
+
+- ¿Qué dispositivos de Casa tienen peor señal WiFi?
+- Compara la temperatura de Casa y Sol.
+- ¿Por qué no se abrió la cortina de la claraboya esta mañana?
+- Prepara una alerta en Sol para cuando la temperatura supere los 35 °C.
+
+Arquitectura propuesta
+
+La APK coordina la conversación. Envía a OpenRouter la pregunta y las
+definiciones de herramientas necesarias. Cuando el modelo solicita una acción,
+la APK valida el destino y los permisos, ejecuta la llamada por Tailscale
+y devuelve al modelo únicamente los datos necesarios para responder.
+OpenRouter no necesita acceso a la VPN ni las credenciales de las viviendas.
+
+1. Inferencia. Usar qwen/qwen4-35b-a3b con preferencia por Darkbloom.
+   Considerar PrimeIntellect y Chutes como respaldo con límite de precio.
+   Verificar los identificadores, precios y soporte de herramientas al integrar.
+   Ofrecer openrouter/free como opción manual. Puede cambiar de modelo.
+   Registrar proveedor, modelo, coste y uso de caché cuando estén disponibles.
+   Permitir ajustar el razonamiento según las capacidades del proveedor.
+
+2. Home Assistant. Configurar el servidor MCP oficial en cada HA y comprobar
+   su URL /api/mcp, autenticación, permisos y herramientas disponibles.
+   Empezar con las entidades expuestas y permisos mínimos. Revisar si se
+   puede reutilizar la sesión de Companion. Para históricos o consultas
+   sencillas, aprovechar la API nativa cuando sea más adecuada.
+   Verificar la identidad del servidor antes de cada operación. Si hace falta
+   cambiar de red, consultar en serie. Evitar que una acción pendiente se
+   ejecute en otra vivienda al cambiar la selección.
+
+3. Memoria. Usar Room para conversaciones y recuerdos editables y borrables.
+   Separar preferencias generales de datos específicos de Casa y Sol.
+   Consultar de nuevo los estados actuales. Distinguir hechos de hipótesis
+   y señalar cuando falte historial para explicar una avería.
+
+4. Privacidad. Proteger las claves mediante Android Keystore y almacenamiento
+   cifrado. No incluir secretos en la APK, Git, mensajes al modelo ni logs.
+   Explicar qué datos salen del teléfono. Evitar enviar todo el inventario.
+
+5. Acciones. Mostrar vivienda, entidad y cambio previsto antes de confirmar
+   operaciones sensibles. Verificar el estado posterior y comunicar fallos.
+   Ante un timeout, consultar el estado antes de repetir una orden.
+   Para alertas permanentes, proponer automatizaciones en HA que funcionen
+   aunque la aplicación esté cerrada. Comprobar los permisos de administración.
+
+Primer hito
+
+Crear la pantalla de chat y los ajustes de OpenRouter. Conectar en modo
+consulta a la vivienda seleccionada. Leer un sensor real, mostrar origen
+y hora, y gestionar permisos caducados, VPN caída y HA inaccesible.
+Después incorporar comparaciones entre viviendas, acciones, memoria y voz.
+Dejar las búsquedas web y el acceso directo a ESPHome como mejoras opcionales.
+
+Referencias
+https://www.home-assistant.io/integrations/mcp_server/
+https://openrouter.ai/docs/features/provider-routing
+https://openrouter.ai/qwen/qwen4-35b-a3b

@@ -112,6 +112,10 @@ dependencyResolutionManagement.versionCatalogs.create("tailscaleLibs") {
 }
 ''')
     append(ha / "app/build.gradle.kts", "// HATailAPK integration", '''
+configurations.configureEach {
+    exclude(group = "com.squareup.leakcanary")
+}
+
 android.defaultConfig {
     applicationId = "es.tecnogesfausti.hatailapk"
     minSdk = 26
@@ -126,8 +130,15 @@ tasks.matching { it.name.contains("GoogleServices") }.configureEach { enabled = 
 ''')
     replace(ha / "app/src/main/kotlin/io/homeassistant/companion/android/HomeAssistantApplication.kt",
             "open class HomeAssistantApplication : Application()", "open class HomeAssistantApplication : com.tailscale.ipn.App()")
+    replace(ha / "app/src/main/AndroidManifest.xml", "<application", '<queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n    <uses-permission android:name="android.permission.RECEIVE_SMS" />\n    <uses-permission android:name="android.permission.SEND_SMS" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />\n    <application')
     replace(ha / "app/src/main/AndroidManifest.xml", 'android:allowBackup="true"', 'android:allowBackup="false"')
     replace(ha / "app/src/main/AndroidManifest.xml", "</application>", '''
+        <service android:name="io.homeassistant.companion.android.hatail.HatailSmsService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name="io.homeassistant.companion.android.hatail.HatailSmsSentReceiver" android:exported="false" />
+        <receiver android:name="io.homeassistant.companion.android.hatail.HatailSmsReceiver"
+            android:exported="true" android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>
+        </receiver>
         <service android:name="io.homeassistant.companion.android.hatail.HatailTraccarService"
             android:exported="false" android:foregroundServiceType="location" />
         <service android:name="io.homeassistant.companion.android.hatail.HatailNotificationListener"
@@ -142,6 +153,10 @@ tasks.matching { it.name.contains("GoogleServices") }.configureEach { enabled = 
     replace(ha / "app/src/main/kotlin/io/homeassistant/companion/android/frontend/FrontendScreen.kt",
             "BackHandler(enabled = content?.canGoBack == true) { webView?.goBack() }",
             "val backgroundHatail = io.homeassistant.companion.android.hatail.LocalHatailExit.current\n    BackHandler(enabled = content?.canGoBack != true) { backgroundHatail() }\n    BackHandler(enabled = content?.canGoBack == true) { webView?.goBack() }")
+    replace(ha / "app/src/main/kotlin/io/homeassistant/companion/android/notifications/MessagingManager.kt",
+            "            var jsonData = notificationData",
+            "            if (io.homeassistant.companion.android.hatail.handleSt904Notification(context, serverManager, notificationData, source)) return@launch\n"
+            "            var jsonData = notificationData")
     replace(ha / "app/src/main/kotlin/io/homeassistant/companion/android/notifications/MessagingManager.kt",
             "            val allowCommands = serverManager.integrationRepository(webhookServerId).isTrusted()",
             "            jsonData = io.homeassistant.companion.android.hatail.scopeHomeNotification(jsonData, webhookServerId)\n\n"
@@ -174,6 +189,12 @@ tasks.matching { it.name.contains("GoogleServices") }.configureEach { enabled = 
     source.mkdir(parents=True, exist_ok=True)
     for path in (ROOT / "integration/companion").glob("*.kt"):
         shutil.copyfile(path, source / path.name)
+    ble_config = ROOT / "config/ble.local.txt"
+    if ble_config.is_file():
+        address = ble_config.read_text().strip().upper()
+        if not re.fullmatch(r"(?:[A-F0-9]{2}:){5}[A-F0-9]{2}", address):
+            raise ValueError("Dirección Bluetooth inválida en config/ble.local.txt")
+        replace(source / "HatailBleTest.kt", "__HATAIL_BLE_ADDRESS__", address)
     tests = ha / "app/src/test/kotlin/io/homeassistant/companion/android/hatail"
     tests.mkdir(parents=True, exist_ok=True)
     for path in (ROOT / "integration/tests").glob("*.kt"):

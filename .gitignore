@@ -17,3 +17,5 @@ __pycache__/
 /.integration/
 /dist/
 /.maintenance/
+
+/config/ble.local.txt

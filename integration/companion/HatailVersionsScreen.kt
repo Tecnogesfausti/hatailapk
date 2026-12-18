@@ -41,9 +41,11 @@ internal fun HatailVersionsHeader(
     state: HatailVersionsState,
     onHistory: () -> Unit = {},
     onTracking: () -> Unit = {},
+    onSms: () -> Unit = {},
     onOpen: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onSms) { Text("SMS") }
         IconButton(onClick = onOpen) {
             BadgedBox(badge = { if (state.hasNewerRelease) Badge() }) {
                 Icon(

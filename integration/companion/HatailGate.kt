@@ -54,9 +54,11 @@ fun HatailGate(content: @Composable () -> Unit) {
     val versions: HatailVersionsViewModel = hiltViewModel()
     val history: HatailHistoryViewModel = hiltViewModel()
     val tracking: HatailTraccarViewModel = hiltViewModel()
+    val sms: HatailSmsSettings = hiltViewModel()
     val versionState by versions.state.collectAsStateWithLifecycle()
     var showVersions by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
+    var showSms by rememberSaveable { mutableStateOf(false) }
     val state by model.state.collectAsStateWithLifecycle()
     val selectedHome by model.selected.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -92,6 +94,11 @@ fun HatailGate(content: @Composable () -> Unit) {
             if (intent == null) model.permissionResult(true) else permission.launch(intent)
         }
         val connected = state as? GateState.Connected
+        if (connected != null) {
+            sms.resumeConfigured()
+            HatailSt904Worker.schedule(context)
+            HatailManualWorker.schedule(context)
+        }
         if (connected != null &&
             (
                 activity?.intent?.getStringExtra(RENDERED_HOME_EXTRA) != connected.home.name ||
@@ -141,16 +148,25 @@ fun HatailGate(content: @Composable () -> Unit) {
                     HatailVersionsHeader(
                         versionState,
                         onHistory = {
+                            showSms = false
                             showTraccar = false
                             showVersions = false
                             showHistory = true
                         },
                         onTracking = {
+                            showSms = false
                             showHistory = false
                             showVersions = false
                             showTraccar = true
                         },
+                        onSms = {
+                            showTraccar = false
+                            showHistory = false
+                            showVersions = false
+                            showSms = true
+                        },
                         onOpen = {
+                            showSms = false
                             showTraccar = false
                             showHistory = false
                             showVersions = true
@@ -179,8 +195,11 @@ fun HatailGate(content: @Composable () -> Unit) {
         }
     }
     // Back navigates within the frontend, or backgrounds the task without closing notification transports.
-    BackHandler(enabled = !contentReady && !showVersions && !showHistory && !showTraccar) {
+    BackHandler(enabled = !contentReady && !showVersions && !showHistory && !showTraccar && !showSms) {
         activity?.moveTaskToBack(true)
+    }
+    if (showSms) {
+        HATheme { HatailSmsSheet(sms) { showSms = false } }
     }
     if (showTraccar) {
         val trackingState by tracking.state.collectAsStateWithLifecycle()

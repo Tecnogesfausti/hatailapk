@@ -91,3 +91,7 @@ El botón «Historial 48 h» guarda texto e imágenes de las notificaciones que 
 Se importan los avisos recientes que sigan activos al conceder el permiso, pero no los ya borrados ni los que no hayan llegado al teléfono. Los datos se guardan localmente y la ventana visible es de 48 horas; Android puede retrasar la limpieza física en segundo plano. Consulta [alcance, permisos y mantenimiento](docs/notification-history.md).
 
 Código propio bajo Apache-2.0. Cada submódulo conserva su licencia; consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Prueba Bluetooth opcional
+
+Para usar el control BLE, copia por un canal privado el archivo local `config/ble.local.txt` al mismo directorio del equipo de desarrollo antes de preparar la integración. Contiene únicamente la dirección Bluetooth del dispositivo en formato `AA:BB:CC:DD:EE:FF`. Git lo excluye. Sin este archivo, el control BLE queda inactivo. La dirección se incorpora a la APK al prepararla.
