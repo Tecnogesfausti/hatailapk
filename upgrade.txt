@@ -1,5 +1,6 @@
 HATailAPK — Asistente de IA para Casa y Sol
-Propuesta para retomar el desarrollo en ~/hapk
+Continuación para el modelo 6.0 en docs/asistente-ia.md.
+Ese diseño actualiza esta propuesta y prioriza Companion y Tailscale.
 
 Objetivo
 

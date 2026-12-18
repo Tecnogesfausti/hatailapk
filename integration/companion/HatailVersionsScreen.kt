@@ -39,12 +39,14 @@ import java.util.Date
 @Composable
 internal fun HatailVersionsHeader(
     state: HatailVersionsState,
+    onAssistant: () -> Unit = {},
     onHistory: () -> Unit = {},
     onTracking: () -> Unit = {},
     onSms: () -> Unit = {},
     onOpen: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onAssistant) { Text("IA") }
         IconButton(onClick = onSms) { Text("SMS") }
         IconButton(onClick = onOpen) {
             BadgedBox(badge = { if (state.hasNewerRelease) Badge() }) {

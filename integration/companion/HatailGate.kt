@@ -59,6 +59,7 @@ fun HatailGate(content: @Composable () -> Unit) {
     var showVersions by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showSms by rememberSaveable { mutableStateOf(false) }
+    var showAssistant by rememberSaveable { mutableStateOf(false) }
     val state by model.state.collectAsStateWithLifecycle()
     val selectedHome by model.selected.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -147,6 +148,13 @@ fun HatailGate(content: @Composable () -> Unit) {
                 actions = {
                     HatailVersionsHeader(
                         versionState,
+                        onAssistant = {
+                            showSms = false
+                            showTraccar = false
+                            showVersions = false
+                            showHistory = false
+                            showAssistant = true
+                        },
                         onHistory = {
                             showSms = false
                             showTraccar = false
@@ -195,11 +203,15 @@ fun HatailGate(content: @Composable () -> Unit) {
         }
     }
     // Back navigates within the frontend, or backgrounds the task without closing notification transports.
-    BackHandler(enabled = !contentReady && !showVersions && !showHistory && !showTraccar && !showSms) {
+    BackHandler(enabled = !contentReady && !showVersions && !showHistory && !showTraccar && !showSms && !showAssistant) {
         activity?.moveTaskToBack(true)
     }
     if (showSms) {
         HATheme { HatailSmsSheet(sms) { showSms = false } }
+    }
+    if (showAssistant) {
+        val connected = state as? GateState.Connected
+        HATheme { HatailAssistantSheet(selectedHome, connected?.serverId) { showAssistant = false } }
     }
     if (showTraccar) {
         val trackingState by tracking.state.collectAsStateWithLifecycle()
